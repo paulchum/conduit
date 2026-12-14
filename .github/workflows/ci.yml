@@ -21,7 +21,12 @@ jobs:
       - name: Install recursive DNS resolvers (Unbound & BIND 9)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends unbound bind9
+          sudo apt-get install -y --no-install-recommends unbound bind9 apparmor-utils
+      - name: Allow test resolvers to read temporary configs
+        run: |
+          if [ -d /etc/apparmor.d ]; then
+            sudo aa-complain /etc/apparmor.d/usr.sbin.unbound /etc/apparmor.d/usr.sbin.named || true
+          fi
 
       - name: Build & Vet
         run: |
