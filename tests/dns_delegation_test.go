@@ -50,6 +50,22 @@ func findBinary(candidates ...string) string {
 	return ""
 }
 
+// prepareDaemonWorkDir makes a Go t.TempDir() usable by Unbound/BIND, which may
+// drop privileges to their service account before opening the config file.
+func prepareDaemonWorkDir(t *testing.T, dir string) {
+	t.Helper()
+	// The daemon may drop privileges to its service account, so both the test's
+	// private parent directory and the daemon work directory must be traversable.
+	if parent := filepath.Dir(dir); parent != os.TempDir() {
+		if err := os.Chmod(parent, 0o777); err != nil {
+			t.Fatalf("chmod daemon temp root: %v", err)
+		}
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatalf("chmod daemon workdir: %v", err)
+	}
+}
+
 func allocPairedUDPTCPPort(t *testing.T) int {
 	t.Helper()
 	for i := 0; i < 32; i++ {
@@ -230,6 +246,7 @@ func TestDNSDelegationThroughUnbound(t *testing.T) {
 
 	unboundPort := allocPairedUDPTCPPort(t)
 	workDir := t.TempDir()
+	prepareDaemonWorkDir(t, workDir)
 	confPath := filepath.Join(workDir, "unbound.conf")
 	conf := fmt.Sprintf(`server:
     verbosity: 1
@@ -260,7 +277,7 @@ stub-zone:
     stub-prime: no
 `, unboundPort, unboundPort, workDir, zone, lst.Port)
 
-	if err := os.WriteFile(confPath, []byte(conf), 0o600); err != nil {
+	if err := os.WriteFile(confPath, []byte(conf), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -362,6 +379,7 @@ func TestDNSDelegationThroughBIND(t *testing.T) {
 
 	bindPort := allocPairedUDPTCPPort(t)
 	workDir := t.TempDir()
+	prepareDaemonWorkDir(t, workDir)
 	confPath := filepath.Join(workDir, "named.conf")
 	conf := fmt.Sprintf(`options {
     directory "%s";
@@ -387,7 +405,7 @@ zone "%s" {
 };
 `, workDir, bindPort, zone, lst.Port)
 
-	if err := os.WriteFile(confPath, []byte(conf), 0o600); err != nil {
+	if err := os.WriteFile(confPath, []byte(conf), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
