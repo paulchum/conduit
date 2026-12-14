@@ -1,0 +1,21 @@
+# Binaries & build outputs
+bin/
+conduitd
+conduit-client
+*.exe
+*.test
+*.out
+coverage.*
+
+# Local runtime state & sockets
+conduit-data/
+*.sock
+*.log
+*.anchor
+LOCK
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp

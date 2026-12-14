@@ -1,0 +1,43 @@
+name: Conduit CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.3"
+
+      - name: Install recursive DNS resolvers (Unbound & BIND 9)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unbound bind9
+
+      - name: Build & Vet
+        run: |
+          go build ./...
+          go vet ./...
+
+      - name: Race-Enabled Test Suite
+        run: go test -race -v -count=1 ./...
+
+      - name: Fuzz Smoke Suite
+        run: |
+          go test -fuzz=FuzzDecodeFrame -fuzztime=3s ./pkg/protocol
+          go test -fuzz=FuzzDecodePayloads -fuzztime=3s ./pkg/protocol
+          go test -fuzz=FuzzUDPFragmentation -fuzztime=3s ./pkg/protocol
+          go test -fuzz=FuzzUDPSelectiveAck -fuzztime=3s ./pkg/protocol
+          go test -fuzz=FuzzStreamPayloads -fuzztime=3s ./pkg/protocol
+          go test -fuzz=FuzzDNSPacket -fuzztime=3s ./pkg/dnswire
+          go test -fuzz=FuzzWALRecovery -fuzztime=3s ./pkg/storage
+          go test -fuzz=FuzzAuditLogRecovery -fuzztime=3s ./pkg/storage
